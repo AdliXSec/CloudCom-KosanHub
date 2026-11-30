@@ -16,7 +16,7 @@ from kosanhub import db
 from kosanhub.errors import ConflictError, ValidationError
 from kosanhub.models import Bill
 
-LATE_FEE_PERCENT_PER_WEEK = 2
+LATE_FEE_PERCENT_PER_WEEK = 5
 LATE_FEE_MAX_PERCENT = 10
 
 
