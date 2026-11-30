@@ -20,3 +20,5 @@ venv/
 # uploaded files
 kosanhub/static/images/rooms/*
 !kosanhub/static/images/rooms/.gitkeep
+
+.docker_backup
