@@ -481,3 +481,40 @@ def test_contracts_page_has_end_button(adminc, seed_data):
     c = create_contract(seed_data["room1"].id, seed_data["tenant1"].id, date(2026, 11, 1))
     html = adminc.get("/contracts").get_data(as_text=True)
     assert 'data-action="end-contract"' in html and f"/admin/contracts/{c.id}/end" in html
+
+
+# ==========================================
+# Azure PaaS: dukungan SSL/TLS MySQL Flexible Server
+# ==========================================
+def test_engine_options_ssl_for_azure_mysql(monkeypatch):
+    import ssl as ssl_mod
+    from kosanhub.config import _engine_options
+
+    monkeypatch.delenv("DB_SSL", raising=False)
+    monkeypatch.delenv("DB_SSL_CA", raising=False)
+    monkeypatch.delenv("DB_SSL_VERIFY", raising=False)
+
+    # 1. Host lokal Docker tidak menyalakan SSL secara default
+    local_opts = _engine_options("mysql+pymysql://u:p@db:3306/kosanhub?charset=utf8mb4")
+    assert "connect_args" not in local_opts
+
+    # 2. Host Azure MySQL Flexible Server otomatis mengaktifkan TLS + verifikasi sertifikat
+    azure_uri = "mysql+pymysql://u:p@db-k12-kosanhub.mysql.database.azure.com:3306/kosanhub?charset=utf8mb4"
+    azure_opts = _engine_options(azure_uri)
+    ctx = azure_opts["connect_args"]["ssl"]
+    assert isinstance(ctx, ssl_mod.SSLContext)
+    assert ctx.verify_mode == ssl_mod.CERT_REQUIRED
+
+    # 3. DB_SSL=1 memaksa SSL untuk host MySQL mana pun
+    monkeypatch.setenv("DB_SSL", "1")
+    forced_opts = _engine_options("mysql+pymysql://u:p@db:3306/kosanhub?charset=utf8mb4")
+    assert isinstance(forced_opts["connect_args"]["ssl"], ssl_mod.SSLContext)
+
+    # 4. DB_SSL=0 mematikan SSL meskipun host Azure
+    monkeypatch.setenv("DB_SSL", "0")
+    disabled_opts = _engine_options(azure_uri)
+    assert "connect_args" not in disabled_opts
+
+    # 5. SQLite tidak pernah mendapat argumen SSL
+    monkeypatch.setenv("DB_SSL", "1")
+    assert "connect_args" not in _engine_options("sqlite://")
